@@ -24,27 +24,6 @@ Frontend: HTML5, Tailwind CSS (via CDN), SheetJS (xlsx), Lucide Icons
 
 Services: Google Maps API, Custom DigiPin Grid Algorithm
 
-📂 Project Structure
-
-/
-├── public/                 # Frontend UI
-│   └── index.html          # Main application interface
-├── src/
-│   ├── config/             # Environment configuration
-│   │   └── env.js
-│   ├── controllers/        # Request handling logic
-│   │   └── address.controller.js
-│   ├── services/           # Business logic
-│   │   ├── digipin.service.js  # Official algorithm
-│   │   └── geo.service.js      # Google Maps integration
-│   ├── routes/             # API routing
-│   │   └── api.js
-│   └── app.js              # Express app setup
-├── server.js               # Entry point
-├── .env                    # Environment variables (API Keys)
-└── package.json            # Dependencies
-
-
 ⚡ Quick Start
 
 Prerequisites
