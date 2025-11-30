@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DigiPin Tool</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS for Excel Processing -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .drag-active { border-color: #2563eb; background-color: #eff6ff; }
+        /* Smooth fade in */
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-2">
+                    <div class="bg-blue-600 text-white p-1.5 rounded-lg">
+                        <i data-lucide="map-pin" class="w-5 h-5"></i>
+                    </div>
+                    <h1 class="text-lg font-bold tracking-tight text-slate-900">DigiPin <span class="text-blue-600 font-medium">Tool</span></h1>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:flex items-center gap-2 px-3 py-1 bg-gray-100 rounded-full text-xs font-mono border border-gray-200">
+                        <span class="w-2 h-2 rounded-full bg-gray-400" id="status-dot"></span>
+                        <span id="server-status" class="text-gray-500 font-medium">Connecting...</span>
+                    </div>
+                    <button onclick="location.reload()" class="flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600 hover:bg-blue-50 px-3 py-2 rounded-md transition-colors font-medium">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>New Session</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-3xl mx-auto w-full py-12 px-4">
+        
+        <!-- View 1: Upload -->
+        <div id="view-upload" class="fade-in">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-bold text-slate-900 mb-4">Generate DigiPins from Excel</h2>
+                <p class="text-slate-500 max-w-md mx-auto leading-relaxed">
+                    Upload your address list to generate official India Post DigiPins and precise Google Maps coordinates.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border-2 border-dashed border-gray-300 p-10 text-center hover:border-blue-500 hover:bg-blue-50/30 transition-all cursor-pointer group relative" id="drop-zone">
+                <input type="file" id="file-input" class="hidden" accept=".xlsx, .xls" />
+                
+                <div class="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-5 group-hover:scale-110 transition-transform duration-300">
+                    <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                </div>
+                
+                <h3 class="text-lg font-semibold text-slate-900 mb-2">Click to upload or drag and drop</h3>
+                <p class="text-sm text-slate-500 mb-6">Excel files only (.xlsx)</p>
+                
+                <div class="inline-flex items-center gap-2 px-4 py-2 bg-yellow-50 text-yellow-700 text-xs font-medium rounded-md border border-yellow-100">
+                    <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                    Ensure one column is named "Address"
+                </div>
+            </div>
+
+            <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center text-xs text-slate-400">
+                <div class="flex flex-col items-center gap-1">
+                    <i data-lucide="shield-check" class="w-5 h-5 mb-1"></i>
+                    <span>Secure Processing</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <i data-lucide="zap" class="w-5 h-5 mb-1"></i>
+                    <span>Official Algorithm</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <i data-lucide="map" class="w-5 h-5 mb-1"></i>
+                    <span>Google Precision</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- View 2: Processing -->
+        <div id="view-processing" class="hidden fade-in">
+            <div class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+                <!-- Header -->
+                <div class="p-6 border-b border-gray-100 bg-gray-50/50">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="font-bold text-lg text-slate-900">Processing File</h3>
+                            <p class="text-sm text-slate-500" id="status-text">Initializing...</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="progress-percent" class="text-2xl font-bold text-blue-600">0%</span>
+                        </div>
+                    </div>
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="progress-bar" class="bg-blue-600 h-2 rounded-full transition-all duration-300 w-0"></div>
+                    </div>
+                </div>
+
+                <!-- Logs List (Clean Look) -->
+                <div class="h-80 overflow-y-auto bg-white p-0 custom-scrollbar" id="logs-container">
+                    <!-- Dynamic logs go here -->
+                    <div class="p-8 text-center text-gray-400 text-sm flex flex-col items-center justify-center h-full" id="empty-logs">
+                        <div class="animate-spin mb-3 text-blue-500"><i data-lucide="loader-2" class="w-6 h-6"></i></div>
+                        <span>Starting engine...</span>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="p-5 border-t border-gray-100 bg-gray-50 flex justify-between items-center">
+                    <span class="text-xs text-slate-400 flex items-center gap-1">
+                        <i data-lucide="check-circle-2" class="w-3 h-3 text-green-500"></i> Local Server Active
+                    </span>
+                    <button id="btn-download" disabled class="bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-lg font-medium shadow-md transition-all flex items-center gap-2 transform active:scale-95">
+                        <i data-lucide="download" class="w-4 h-4"></i> Download Result
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- App Logic -->
+    <script>
+        const App = {
+            config: {
+                apiUrl: '/api/process-address',
+                processedData: []
+            },
+            
+            elements: {
+                dropZone: document.getElementById('drop-zone'),
+                fileInput: document.getElementById('file-input'),
+                viewUpload: document.getElementById('view-upload'),
+                viewProcessing: document.getElementById('view-processing'),
+                logsContainer: document.getElementById('logs-container'),
+                emptyLogs: document.getElementById('empty-logs'),
+                progressBar: document.getElementById('progress-bar'),
+                progressPercent: document.getElementById('progress-percent'),
+                statusText: document.getElementById('status-text'),
+                btnDownload: document.getElementById('btn-download'),
+                serverStatus: document.getElementById('server-status'),
+                statusDot: document.getElementById('status-dot')
+            },
+
+            init() {
+                lucide.createIcons();
+                this.setupEventListeners();
+                this.checkServer();
+            },
+
+            async checkServer() {
+                try {
+                    await fetch(this.config.apiUrl.replace('/process-address', ''));
+                    this.elements.serverStatus.innerText = "Online";
+                    this.elements.serverStatus.classList.replace('text-gray-500', 'text-green-600');
+                    this.elements.statusDot.classList.replace('bg-gray-400', 'bg-green-500');
+                } catch {
+                    this.elements.serverStatus.innerText = "Offline";
+                    this.elements.serverStatus.classList.replace('text-gray-500', 'text-red-500');
+                    this.elements.statusDot.classList.replace('bg-gray-400', 'bg-red-500');
+                }
+            },
+
+            setupEventListeners() {
+                const { dropZone, fileInput, btnDownload } = this.elements;
+
+                dropZone.addEventListener('click', () => fileInput.click());
+                
+                ['dragenter', 'dragover'].forEach(eName => {
+                    dropZone.addEventListener(eName, (e) => {
+                        e.preventDefault();
+                        dropZone.classList.add('drag-active');
+                    });
+                });
+
+                ['dragleave', 'drop'].forEach(eName => {
+                    dropZone.addEventListener(eName, (e) => {
+                        e.preventDefault();
+                        dropZone.classList.remove('drag-active');
+                    });
+                });
+
+                dropZone.addEventListener('drop', (e) => {
+                    if(e.dataTransfer.files.length) this.handleFile(e.dataTransfer.files[0]);
+                });
+
+                fileInput.addEventListener('change', (e) => {
+                    if(e.target.files.length) this.handleFile(e.target.files[0]);
+                });
+
+                btnDownload.addEventListener('click', () => this.downloadFile());
+            },
+
+            handleFile(file) {
+                if (!file.name.match(/\.(xlsx|xls)$/)) {
+                    alert("Please upload a valid Excel file (.xlsx)");
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(sheet);
+                    
+                    if (jsonData.length > 0) {
+                        this.startBatch(jsonData);
+                    } else {
+                        alert("File is empty!");
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            },
+
+            async startBatch(data) {
+                this.elements.viewUpload.classList.add('hidden');
+                this.elements.viewProcessing.classList.remove('hidden');
+                this.elements.emptyLogs.classList.add('hidden');
+                
+                let successCount = 0;
+                this.elements.statusText.innerText = `Processing ${data.length} records...`;
+
+                for (let i = 0; i < data.length; i++) {
+                    const row = data[i];
+                    // Smart column finding
+                    const addrKey = Object.keys(row).find(k => k.toLowerCase().includes('address')) || Object.keys(row)[0];
+                    const address = row[addrKey];
+
+                    // Create Log Item
+                    const logItem = document.createElement('div');
+                    logItem.className = "flex justify-between items-center p-3 border-b border-gray-50 text-sm animate-fade-in";
+                    logItem.innerHTML = `
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <span class="text-xs font-mono text-gray-400 w-8 text-right">${i+1}.</span>
+                            <span class="truncate text-slate-600 max-w-[200px] sm:max-w-xs" title="${address}">${address}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-blue-500 font-medium animate-pulse">Running...</span>
+                        </div>
+                    `;
+                    this.elements.logsContainer.prepend(logItem); // Add to top
+
+                    try {
+                        const response = await fetch(this.config.apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ address, id: i })
+                        });
+                        const result = await response.json();
+
+                        // Update Log Item
+                        if (result.success) {
+                            successCount++;
+                            logItem.innerHTML = `
+                                <div class="flex items-center gap-3 overflow-hidden">
+                                    <span class="text-xs font-mono text-gray-400 w-8 text-right">${i+1}.</span>
+                                    <span class="truncate text-slate-700 max-w-[200px] sm:max-w-xs font-medium">${address}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs font-mono font-bold tracking-wide">${result.digipin}</span>
+                                </div>
+                            `;
+                            logItem.classList.add('bg-green-50/30');
+                            
+                            this.config.processedData.push({
+                                ...row,
+                                'Latitude': result.lat,
+                                'Longitude': result.lon,
+                                'DigiPin': result.digipin,
+                                'Status': 'Success',
+                                'Geo_Method': result.match_type
+                            });
+                        } else {
+                            logItem.innerHTML = `
+                                <div class="flex items-center gap-3 overflow-hidden opacity-75">
+                                    <span class="text-xs font-mono text-gray-400 w-8 text-right">${i+1}.</span>
+                                    <span class="truncate text-slate-500 max-w-[200px] sm:max-w-xs line-through">${address}</span>
+                                </div>
+                                <span class="text-xs text-red-500 font-medium">${result.message}</span>
+                            `;
+                            this.config.processedData.push({
+                                ...row,
+                                'Latitude': "Not Found",
+                                'Longitude': "Not Found",
+                                'DigiPin': "N/A",
+                                'Status': result.message
+                            });
+                        }
+
+                    } catch (err) {
+                        logItem.innerHTML = `<span class="text-red-500">Network Error</span>`;
+                    }
+
+                    // Update Progress
+                    const pct = Math.round(((i + 1) / data.length) * 100);
+                    this.elements.progressBar.style.width = `${pct}%`;
+                    this.elements.progressPercent.innerText = `${pct}%`;
+                }
+
+                // Finish
+                this.elements.statusText.innerText = `Job Complete. ${successCount}/${data.length} found.`;
+                this.elements.btnDownload.disabled = false;
+                this.elements.btnDownload.classList.add('animate-bounce'); // Visual cue
+            },
+
+            downloadFile() {
+                if (this.config.processedData.length === 0) return;
+                const ws = XLSX.utils.json_to_sheet(this.config.processedData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "DigiPin Results");
+                XLSX.writeFile(wb, "DigiPin_Results.xlsx");
+                
+                // Refresh hint
+                if(confirm("Download started! Start a new session?")) {
+                    location.reload();
+                }
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => App.init());
+    </script>
+</body>
+</html>
